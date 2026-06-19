@@ -303,6 +303,24 @@ void patch_mtx_before(void) {
     }
 }
 
+// When the window is taller than 4:3 (portrait), anchor the FOV/zoom to the screen
+// width instead of the height. The 3D projection is built at a fixed 4:3 aspect and
+// gfx_pc.c scales clip-space X by (4/3)/aspect; expanding the vertical FOV by the same
+// factor lets that X-scale cancel out horizontally, so horizontal FOV stays at the 4:3
+// (width-based) value while vertical FOV grows to fill the extra height. No-op at 4:3
+// or wider, so normal widescreen behavior is unchanged.
+static f32 adjust_fov_for_portrait(f32 fov) {
+    f32 factor = (4.0f / 3.0f) / GFX_DIMENSIONS_ASPECT_RATIO;
+    if (factor > 1.0f) {
+        // fov' = 2 * atan( factor * tan(fov / 2) ), in degrees.
+        // NOTE: use libm atanf/tanf, NOT this codebase's atan2f (which uses the
+        // N64 yaw convention and would return the complement of the angle).
+        const f32 degToRad = 3.14159265358979323846f / 180.0f;
+        fov = 2.0f * atanf(factor * tanf(fov * 0.5f * degToRad)) / degToRad;
+    }
+    return fov;
+}
+
 void patch_mtx_interpolated(f32 delta) {
     if (sPerspectiveNode != NULL) {
         if (gCamSkipInterp) {
@@ -316,7 +334,7 @@ void patch_mtx_interpolated(f32 delta) {
         // "infinite" draw distance
         if (gOverrideFar == 0 && configDrawDistance == 6) { far = max(far, MAX_FAR_PLANE_DIST); }
 
-        guPerspective(sPerspectiveMtx, &perspNorm, fovInterpolated, sPerspectiveAspect, near, far, 1.0f);
+        guPerspective(sPerspectiveMtx, &perspNorm, adjust_fov_for_portrait(fovInterpolated), sPerspectiveAspect, near, far, 1.0f);
         gSPMatrix(sPerspectivePos, VIRTUAL_TO_PHYSICAL(sPerspectiveNode), G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
     }
 
@@ -660,7 +678,7 @@ static void geo_process_perspective(struct GraphNodePerspective *node) {
     // "infinite" draw distance
     if (gOverrideFar == 0 && configDrawDistance == 6) { far = max(far, MAX_FAR_PLANE_DIST); }
 
-    guPerspective(mtx, &perspNorm, node->prevFov, aspect, near, far, 1.0f);
+    guPerspective(mtx, &perspNorm, adjust_fov_for_portrait(node->prevFov), aspect, near, far, 1.0f);
 
     sPerspectiveNode = node;
     sPerspectiveMtx = mtx;
