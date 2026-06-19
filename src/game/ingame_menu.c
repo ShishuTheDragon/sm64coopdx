@@ -1983,6 +1983,18 @@ void render_dialog_entries(void) {
             break;
     }
 
+    // In portrait (window taller than 4:3) gfx_pc expands 2D X about screen center, so an
+    // off-center dialog box (e.g. leftOffset 30) gets pushed off the left edge. Recenter the
+    // box on screen so it stays visible. The box still renders larger in portrait, so very
+    // tall windows could still clip both sides. Skip Lua-overridden positions.
+    bool portraitDialog = (GFX_DIMENSIONS_ASPECT_RATIO < 4.0f / 3.0f) && !gOverrideDialogPos;
+    if (portraitDialog) {
+        f32 dialogWidth = 130 * 1.1f;
+        if (dialogWidth < gDialogMinWidth) { dialogWidth = gDialogMinWidth; }
+        f32 boxCenter = dialog->leftOffset + X_VAL1 + dialogWidth / 2.0f;
+        create_dl_translation_matrix(MENU_MTX_PUSH, 160.0f - boxCenter, 0, 0);
+    }
+
     render_dialog_box_type(dialog, dialog->linesPerBox);
 
 #ifdef VERSION_EU
@@ -2021,6 +2033,10 @@ void render_dialog_entries(void) {
 #endif
     if (gLastDialogPageStrPos != -1 && gDialogBoxState == DIALOG_STATE_VERTICAL) {
         render_dialog_string_color(dialog->linesPerBox);
+    }
+
+    if (portraitDialog) {
+        gSPPopMatrix(gDisplayListHead++, G_MTX_MODELVIEW);
     }
 }
 
