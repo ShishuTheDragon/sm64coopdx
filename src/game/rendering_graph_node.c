@@ -1470,7 +1470,14 @@ static s32 obj_is_in_view(struct GraphNodeObject *node, Mat4 matrix) {
 
     // This multiplication should really be performed on 4:3 as well,
     // but the issue will be more apparent on widescreen.
-    hScreenEdge *= GFX_DIMENSIONS_ASPECT_RATIO;
+    //
+    // In portrait (aspect < 4:3) the horizontal FOV is anchored to the 4:3 width
+    // value (see adjust_fov_for_portrait), so the visible horizontal extent does
+    // not shrink with the narrow window. Never let the cull window drop below 4:3,
+    // otherwise objects at the left/right edges pop out.
+    f32 cullAspect = GFX_DIMENSIONS_ASPECT_RATIO;
+    if (cullAspect < 4.0f / 3.0f) { cullAspect = 4.0f / 3.0f; }
+    hScreenEdge *= cullAspect;
 
     s16 cullingRadius = 300;
     struct GraphNode *geo = node->sharedChild;
